@@ -146,6 +146,7 @@ input,select{display:block;width:100%;margin-top:4px;font:inherit;font-size:16px
     <div id="savMode" class="seg" role="radiogroup" aria-label="Simpan atau ambil tabungan"><label><input type="radio" name="sm" value="in" checked>Simpan</label><label><input type="radio" name="sm" value="out" id="smOut">Ambil</label></div>
     <label>Jumlah (Rp)<input id="fAmt" class="amt" inputmode="numeric" autocomplete="off" required></label>
     <label id="catWrap">Kategori<select id="fCat"></select></label>
+    <label id="noteWrap">Catatan (opsional)<input id="fNote" maxlength="100" autocomplete="off" enterkeyhint="done"></label>
     <label>Tanggal<input id="fDate" type="date" required></label>
     <p id="fErr" class="err" role="alert" hidden></p>
     <div class="btns"><button type="button" class="cancel" id="fCancel">Batal</button><button class="ok" value="ok">Simpan</button></div>
@@ -485,7 +486,8 @@ let curType;
 function openForm(type, title, mode = 'in') {
   curType = type;
   $('dlgTitle').textContent = title;
-  $('catWrap').hidden = !CATS[curType];
+  $('catWrap').hidden = $('noteWrap').hidden = !CATS[curType];
+  $('fNote').value = '';
   $('savMode').hidden = curType !== 'sav' && curType !== 'em';
   $('savMode').querySelector(`input[value=${mode}]`).checked = true;
   $('fErr').hidden = true;
@@ -515,7 +517,12 @@ $('form').onsubmit = e => {
   }
   const t = {id: newId(), kind: 'tx', type: em ? 'sav' : curType, amount: wd ? -amount : amount, date, deleted: false};
   if (em) t.cat = EM_CAT;
-  else if (CATS[curType] && $('fCat').value) t.cat = $('fCat').value;
+  else if (CATS[curType]) {
+    if ($('fCat').value) t.cat = $('fCat').value;
+    // field note yang sudah dipakai record lama, diterima Code.gs dan tampil di kolom Catatan sheet
+    const note = $('fNote').value.trim();
+    if (note) t.note = note;
+  }
   ym = t.date.slice(0,7);
   rkYear = +ym.slice(0,4);
   act({op: 'add', tx: t});
