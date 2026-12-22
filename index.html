@@ -191,7 +191,10 @@ input,select{display:block;width:100%;margin-top:4px;font:inherit;font-size:16px
 const KEY = 'uangBulanan.v1';
 const UNDO_KEY = 'uangBulanan.undo';
 const REKAP_KEY = 'uangBulanan.rekapOpen';
+// kunci lama (per perangkat); sekarang hanya dibaca sekali sebagai nilai awal setting:hide
 const HIDE_KEY = 'uangBulanan.hide';
+// ikon mata: setting tersinkron, tidak masuk riwayat Undo
+const HIDE_ID = 'setting:hide';
 // Total uang disembunyikan sampai diketuk; pilihan per perangkat, tidak disinkron
 const TOT_KEY = 'uangBulanan.totShow';
 const SYNC_KEY = 'uangBulanan.sync';
@@ -208,7 +211,7 @@ const TYPES = {in:'Pemasukan', out:'Pengeluaran', sav:'Tabungan'};
 const CATS = {in: ['Gaji'], out: ['Makan','Tagihan','Keluarga']};
 const $ = id => document.getElementById(id);
 const rp = n => (n < 0 ? '−Rp ' : 'Rp ') + Math.abs(n).toLocaleString('id-ID');
-const hidden = () => localStorage.getItem(HIDE_KEY) === '1';
+const hidden = () => tgt(data, HIDE_ID).value === true;
 // nominal di layar; disembunyikan seperti saldo aplikasi bank bila ikon mata aktif
 const money = n => hidden() ? 'Rp ••••••' : rp(n);
 const parseAmt = s => Number(String(s).replace(/\D/g, '')) || 0;
@@ -368,6 +371,9 @@ try { data = JSON.parse(localStorage.getItem(KEY)) } catch {}
 // salinan mentah format v3 disimpan sekali sebelum migrasi, untuk jaga-jaga
 if (data && !Array.isArray(data.records)) localStorage.setItem(KEY + '.v3bak', localStorage.getItem(KEY));
 data = migrate(data || {});
+// updatedAt 0: pilihan yang pernah diketuk di HP lain menang
+if (!tgt(data, HIDE_ID)) data.records.push({id: HIDE_ID, kind: 'setting', key: 'hide', value: localStorage.getItem(HIDE_KEY) === '1', updatedAt: 0, deleted: false});
+localStorage.removeItem(HIDE_KEY);
 let hist;
 try { hist = JSON.parse(localStorage.getItem(UNDO_KEY)) } catch {}
 if (!Array.isArray(hist)) hist = [];
@@ -583,7 +589,7 @@ $('rkTog').onclick = () => { localStorage.setItem(REKAP_KEY, localStorage.getIte
 $('rkPrev').onclick = () => { rkYear--; renderRekap(); };
 $('rkNext').onclick = () => { rkYear++; renderRekap(); };
 $('totBtn').onclick = () => { localStorage.setItem(TOT_KEY, localStorage.getItem(TOT_KEY) === '1' ? '0' : '1'); render(); };
-$('eye').onclick = () => { localStorage.setItem(HIDE_KEY, localStorage.getItem(HIDE_KEY) === '1' ? '0' : '1'); render(); };
+$('eye').onclick = () => { put(data, {...tgt(data, HIDE_ID), value: !hidden()}); save(); render(); sync(); };
 $('prev').onclick = () => shift(-1);
 $('next').onclick = () => shift(1);
 
