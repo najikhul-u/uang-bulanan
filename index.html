@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Uang Bulanan</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f1f5f4;color:#1f2937;-webkit-tap-highlight-color:transparent}
+main{max-width:430px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
+button{font:inherit;cursor:pointer;touch-action:manipulation}
+.nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.nav h1{font-size:20px;margin:0}
+.nav button{width:48px;height:48px;border:0;border-radius:12px;background:#fff;font-size:28px;line-height:1;color:#0f766e}
+.card{background:#fff;border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:0 1px 2px #0001}
+.row{display:flex;justify-content:space-between;padding:4px 0}
+.sisa{border-top:1px solid #e5e7eb;margin-top:8px;padding-top:10px;font-weight:700;font-size:22px}
+.neg{color:#b91c1c}.pos{color:#15803d}.sav{color:#1d4ed8}
+.target{display:flex;justify-content:space-between;align-items:baseline}
+.target button{border:0;background:none;color:#0f766e;font-weight:600;padding:8px 0;text-decoration:underline dotted}
+.bar{height:12px;background:#e5e7eb;border-radius:6px;overflow:hidden;margin-top:6px}
+.bar div{height:100%;background:#1d4ed8;width:0;transition:width .3s}
+.actions{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.actions button{min-height:56px;border:0;border-radius:14px;color:#fff;font-weight:700;font-size:17px}
+.b-in{background:#15803d}.b-out{background:#b91c1c}.b-sav{background:#1d4ed8}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;gap:10px;align-items:center;padding:12px 4px;border-bottom:1px solid #eef0f2;cursor:pointer}
+li:last-child{border:0}
+li .d{width:34px;text-align:center;font-weight:700;color:#6b7280}
+li .m{flex:1;min-width:0}
+li .m small{display:block;color:#6b7280;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+li .a{font-weight:700;white-space:nowrap}
+.empty{color:#6b7280;text-align:center;padding:16px}
+dialog{border:0;border-radius:18px;padding:20px;width:min(400px,calc(100% - 32px))}
+dialog::backdrop{background:#0006}
+dialog h2{margin:0 0 12px;font-size:20px}
+label{display:block;margin-bottom:12px;font-weight:600;font-size:15px}
+input,select{display:block;width:100%;margin-top:4px;font:inherit;font-size:16px;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:inherit}
+.amt{font-size:22px;font-weight:700}
+.btns{display:flex;gap:8px;margin-top:4px}
+.btns button{flex:1;min-height:48px;border-radius:12px;border:0;font-weight:700}
+.cancel{background:#e5e7eb;color:#1f2937}.ok{background:#0f766e;color:#fff}.del{background:#b91c1c;color:#fff}
+</style>
+</head>
+<body>
+<main>
+  <div class="nav">
+    <button id="prev" aria-label="Bulan sebelumnya">‹</button>
+    <h1 id="month"></h1>
+    <button id="next" aria-label="Bulan berikutnya">›</button>
+  </div>
+  <section class="card">
+    <div class="row"><span>Pemasukan</span><b id="sIn" class="pos"></b></div>
+    <div class="row"><span>Pengeluaran</span><b id="sOut" class="neg"></b></div>
+    <div class="row"><span>Ditabung</span><b id="sSav" class="sav"></b></div>
+    <div class="row sisa"><span>Sisa</span><span id="sLeft"></span></div>
+  </section>
+  <section class="card">
+    <div class="target"><span>Target tabungan</span><button id="tgtBtn" aria-label="Ubah target tabungan"></button></div>
+    <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div id="barFill"></div></div>
+    <div class="row"><small id="tgtTxt"></small><b id="tgtPct"></b></div>
+  </section>
+  <div class="actions">
+    <button class="b-in" data-t="in">+ Masuk</button>
+    <button class="b-out" data-t="out">− Keluar</button>
+    <button class="b-sav" data-t="sav">⬇ Tabung</button>
+  </div>
+  <section class="card"><ul id="list"></ul></section>
+</main>
+
+<dialog id="dlg">
+  <form method="dialog" id="form">
+    <h2 id="dlgTitle"></h2>
+    <label>Jumlah (Rp)<input id="fAmt" class="amt" inputmode="numeric" autocomplete="off" required></label>
+    <label id="catWrap">Kategori<select id="fCat"><option>Makan</option><option>Tagihan</option><option>Keluarga</option></select></label>
+    <label>Catatan<input id="fNote" autocomplete="off"></label>
+    <label>Tanggal<input id="fDate" type="date" required></label>
+    <div class="btns"><button type="button" class="cancel" id="fCancel">Batal</button><button class="ok" value="ok">Simpan</button></div>
+  </form>
+</dialog>
+
+<dialog id="tgtDlg">
+  <form method="dialog" id="tgtForm">
+    <h2>Target tabungan per bulan</h2>
+    <label>Jumlah (Rp)<input id="tAmt" class="amt" inputmode="numeric" autocomplete="off" required></label>
+    <div class="btns"><button type="button" class="cancel" id="tCancel">Batal</button><button class="ok">Simpan</button></div>
+  </form>
+</dialog>
+
+<script>
+const KEY = 'uangBulanan.v1';
+const MONTHS = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+const TYPES = {in:'Pemasukan', out:'Pengeluaran', sav:'Tabungan'};
+const $ = id => document.getElementById(id);
+const rp = n => (n < 0 ? '−Rp ' : 'Rp ') + Math.abs(n).toLocaleString('id-ID');
+const parseAmt = s => Number(String(s).replace(/\D/g, '')) || 0;
+
+function summarize(txs, target) {
+  const s = {in: 0, out: 0, sav: 0};
+  for (const t of txs) s[t.type] += t.amount;
+  s.left = s.in - s.out - s.sav;
+  s.pct = target > 0 ? Math.round(s.sav / target * 100) : 0;
+  return s;
+}
+// self-check perhitungan
+console.assert((s => s.left === 3500000 && s.pct === 50)(summarize([{type:'in',amount:5000000},{type:'out',amount:500000},{type:'sav',amount:1000000}], 2000000)), 'summarize gagal');
+
+let data;
+try { data = JSON.parse(localStorage.getItem(KEY)) } catch {}
+data = Object.assign({target: 2000000, txs: []}, data);
+const save = () => localStorage.setItem(KEY, JSON.stringify(data));
+
+const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset()*6e4).toISOString().slice(0,10); };
+let ym = today().slice(0,7);
+
+function shift(n) {
+  const [y, m] = ym.split('-').map(Number);
+  const d = new Date(y, m - 1 + n, 1);
+  ym = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0');
+  render();
+}
+
+function render() {
+  const [y, m] = ym.split('-').map(Number);
+  $('month').textContent = MONTHS[m-1] + ' ' + y;
+  const txs = data.txs.filter(t => t.date.startsWith(ym)).sort((a,b) => b.date.localeCompare(a.date) || b.id - a.id);
+  const s = summarize(txs, data.target);
+  $('sIn').textContent = rp(s.in);
+  $('sOut').textContent = rp(s.out);
+  $('sSav').textContent = rp(s.sav);
+  $('sLeft').textContent = rp(s.left);
+  $('sLeft').className = s.left < 0 ? 'neg' : '';
+  $('tgtBtn').textContent = rp(data.target);
+  $('tgtTxt').textContent = rp(s.sav) + ' dari ' + rp(data.target);
+  $('tgtPct').textContent = s.pct + '%';
+  $('barFill').style.width = Math.min(s.pct, 100) + '%';
+  $('barFill').parentNode.setAttribute('aria-valuenow', Math.min(s.pct, 100));
+  const list = $('list');
+  list.textContent = '';
+  if (!txs.length) list.innerHTML = '<div class="empty">Belum ada transaksi bulan ini</div>';
+  for (const t of txs) {
+    const li = document.createElement('li');
+    const cls = {in:'pos', out:'neg', sav:'sav'}[t.type];
+    const sign = {in:'+', out:'−', sav:''}[t.type];
+    li.innerHTML = `<span class="d"></span><span class="m"><b></b><small></small></span><span class="a ${cls}"></span>`;
+    li.querySelector('.d').textContent = +t.date.slice(8);
+    li.querySelector('b').textContent = t.type === 'out' ? t.cat : TYPES[t.type];
+    li.querySelector('small').textContent = t.note || '';
+    li.querySelector('.a').textContent = sign + rp(t.amount);
+    li.onclick = () => {
+      if (confirm(`Hapus transaksi ${li.querySelector('b').textContent} ${rp(t.amount)} tanggal ${+t.date.slice(8)}?`)) {
+        data.txs = data.txs.filter(x => x.id !== t.id); save(); render();
+      }
+    };
+    list.appendChild(li);
+  }
+}
+
+// format ribuan saat mengetik
+for (const id of ['fAmt','tAmt']) $(id).addEventListener('input', e => {
+  const n = parseAmt(e.target.value);
+  e.target.value = n ? n.toLocaleString('id-ID') : '';
+});
+
+let curType;
+document.querySelectorAll('.actions button').forEach(b => b.onclick = () => {
+  curType = b.dataset.t;
+  $('dlgTitle').textContent = b.textContent.trim();
+  $('catWrap').hidden = curType !== 'out';
+  $('fAmt').value = '';
+  $('fNote').value = curType === 'in' ? 'Gaji' : '';
+  // default tanggal hari ini bila melihat bulan ini, selain itu tgl 1 bulan yang dilihat
+  $('fDate').value = today().startsWith(ym) ? today() : ym + '-01';
+  $('dlg').showModal();
+  $('fAmt').focus();
+});
+$('fCancel').onclick = () => $('dlg').close();
+$('form').onsubmit = e => {
+  const amount = parseAmt($('fAmt').value);
+  if (!amount || !$('fDate').value) { e.preventDefault(); $('fAmt').focus(); return; }
+  const t = {id: Date.now(), type: curType, amount, date: $('fDate').value, note: $('fNote').value.trim()};
+  if (curType === 'out') t.cat = $('fCat').value;
+  data.txs.push(t); save();
+  ym = t.date.slice(0,7);
+  render();
+};
+
+$('tgtBtn').onclick = () => { $('tAmt').value = data.target.toLocaleString('id-ID'); $('tgtDlg').showModal(); };
+$('tCancel').onclick = () => $('tgtDlg').close();
+$('tgtForm').onsubmit = e => {
+  const n = parseAmt($('tAmt').value);
+  if (!n) { e.preventDefault(); return; }
+  data.target = n; save(); render();
+};
+
+$('prev').onclick = () => shift(-1);
+$('next').onclick = () => shift(1);
+render();
+
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
