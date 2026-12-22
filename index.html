@@ -17,11 +17,11 @@ body{margin:0;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif
 main{max-width:430px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
 button{font:inherit;cursor:pointer;touch-action:manipulation}
 .nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
-.nav h1{font-size:20px;margin:0;white-space:nowrap}
-@media (max-width:380px){.nav h1{font-size:17px}.nav #prev,.nav #next{width:40px}}
-@media (max-width:340px){.nav h1{font-size:15px}}
-.ttl{display:flex;align-items:center;gap:2px}
-.nav #eye,.nav #cloud,.nav #refresh{width:36px;height:44px;background:none;color:#6b7280;display:flex;align-items:center;justify-content:center;position:relative}
+.nav h1{font-size:20px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.nav button{flex-shrink:0}
+.nav #undo:disabled{color:#d1d5db;cursor:default}
+.ttl{display:flex;align-items:center;gap:2px;min-width:0}
+.nav #eye,.nav #cloud,.nav #refresh,.nav #undo{width:36px;height:44px;background:none;color:#6b7280;display:flex;align-items:center;justify-content:center;position:relative}
 #cloud[data-s=ok],#cloud[data-s=busy]{color:#0f766e}
 #cloud[data-s=busy] svg{animation:pulse .8s ease-in-out infinite alternate}
 @keyframes pulse{to{opacity:.3}}
@@ -32,6 +32,9 @@ button{font:inherit;cursor:pointer;touch-action:manipulation}
 #cloud[data-s=err]::after,#cloud[data-s=off]::after{content:"";position:absolute;top:9px;right:3px;width:9px;height:9px;border-radius:50%;background:#b91c1c;border:2px solid #f1f5f4}
 #cloud[data-s=off]::after{background:#d97706}
 .nav button{width:48px;height:48px;border:0;border-radius:12px;background:#fff;font-size:28px;line-height:1;color:#0f766e}
+@media (max-width:440px){.nav h1{font-size:17px}.nav #prev,.nav #next{width:36px}.ttl{gap:0}.nav #eye,.nav #cloud,.nav #refresh,.nav #undo{width:32px}}
+@media (max-width:360px){.nav h1{font-size:15px}}
+@media (max-width:340px){.nav h1{font-size:13px}.nav #prev,.nav #next{width:30px}.nav #eye,.nav #cloud,.nav #refresh,.nav #undo{width:28px}}
 .card{background:#fff;border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:0 1px 2px #0001}
 .row{display:flex;justify-content:space-between;padding:4px 0}
 .sisa{border-top:1px solid #e5e7eb;margin-top:8px;padding-top:10px;font-weight:700;font-size:22px}
@@ -64,9 +67,6 @@ input,select{display:block;width:100%;margin-top:4px;font:inherit;font-size:16px
 .ok:disabled{opacity:.6;cursor:default}
 .err{color:#b91c1c;font-size:14px;margin:-4px 0 12px}
 #syncStatus{font-weight:600;margin:0 0 16px}
-.lh{display:flex;justify-content:space-between;align-items:center;margin:-4px 0 4px}
-.undo{border:1px solid #cbd5e1;background:#fff;color:#0f766e;font-weight:600;font-size:15px;border-radius:10px;min-height:40px;padding:0 14px}
-.undo:disabled{color:#9ca3af;border-color:#e5e7eb;cursor:default}
 .rk-tog{display:flex;width:100%;gap:8px;border:0;background:none;padding:4px 0;font-weight:600;color:#1f2937;text-align:left;min-height:36px;align-items:center}
 .rk-nav{display:flex;align-items:center;justify-content:center;gap:16px;margin:8px 0}
 .rk-nav button{width:40px;height:40px;border:0;border-radius:10px;background:#f1f5f4;font-size:22px;color:#0f766e}
@@ -85,7 +85,7 @@ input,select{display:block;width:100%;margin-top:4px;font:inherit;font-size:16px
 <main>
   <div class="nav">
     <button id="prev" aria-label="Bulan sebelumnya">‹</button>
-    <div class="ttl"><h1 id="month"></h1><button id="eye" aria-label="Sembunyikan angka"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path id="eyeSlash" d="M3 3l18 18" hidden/></svg></button><button id="cloud" aria-label="Sinkron"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg></button><button id="refresh" aria-label="Sinkron sekarang"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button></div>
+    <div class="ttl"><h1 id="month"></h1><button id="eye" aria-label="Sembunyikan angka"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path id="eyeSlash" d="M3 3l18 18" hidden/></svg></button><button id="cloud" aria-label="Sinkron"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg></button><button id="refresh" aria-label="Sinkron sekarang"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button><button id="undo" aria-label="Undo" disabled><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button></div>
     <button id="next" aria-label="Bulan berikutnya">›</button>
   </div>
   <section class="card">
@@ -114,7 +114,7 @@ input,select{display:block;width:100%;margin-top:4px;font:inherit;font-size:16px
     <button class="b-sav" data-t="sav">⬇ Tabung</button>
   </div>
   <section class="card">
-    <div class="lh"><b>Transaksi</b><button id="undo" class="undo" disabled>↶ Undo</button></div>
+    <b>Transaksi</b>
     <ul id="list"></ul>
   </section>
   <button id="reset" class="reset">Reset semua catatan</button>
