@@ -11,12 +11,15 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f1f5f4;color:#1f2937;-webkit-tap-highlight-color:transparent}
 main{max-width:430px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
 button{font:inherit;cursor:pointer;touch-action:manipulation}
 .nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
 .nav h1{font-size:20px;margin:0}
+.ttl{display:flex;align-items:center;gap:2px}
+.nav #eye{width:40px;height:40px;background:none;color:#6b7280;display:flex;align-items:center;justify-content:center}
 .nav button{width:48px;height:48px;border:0;border-radius:12px;background:#fff;font-size:28px;line-height:1;color:#0f766e}
 .card{background:#fff;border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:0 1px 2px #0001}
 .row{display:flex;justify-content:space-between;padding:4px 0}
@@ -46,13 +49,28 @@ input,select{display:block;width:100%;margin-top:4px;font:inherit;font-size:16px
 .btns{display:flex;gap:8px;margin-top:4px}
 .btns button{flex:1;min-height:48px;border-radius:12px;border:0;font-weight:700}
 .cancel{background:#e5e7eb;color:#1f2937}.ok{background:#0f766e;color:#fff}.del{background:#b91c1c;color:#fff}
+.lh{display:flex;justify-content:space-between;align-items:center;margin:-4px 0 4px}
+.undo{border:1px solid #cbd5e1;background:#fff;color:#0f766e;font-weight:600;font-size:15px;border-radius:10px;min-height:40px;padding:0 14px}
+.undo:disabled{color:#9ca3af;border-color:#e5e7eb;cursor:default}
+.rk-tog{display:flex;width:100%;gap:8px;border:0;background:none;padding:4px 0;font-weight:600;color:#1f2937;text-align:left;min-height:36px;align-items:center}
+.rk-nav{display:flex;align-items:center;justify-content:center;gap:16px;margin:8px 0}
+.rk-nav button{width:40px;height:40px;border:0;border-radius:10px;background:#f1f5f4;font-size:22px;color:#0f766e}
+.rk-tot{border-top:1px solid #e5e7eb;padding-top:8px;font-size:18px}
+.muted{display:block;color:#6b7280;font-size:13px;margin-bottom:6px}
+#rkList li{padding:8px 4px}
+#rkList .r{text-align:right;white-space:nowrap}
+#rkList .r small{display:block;color:#6b7280;font-size:13px}
+#rkList .r small.neg{color:#b91c1c}
+.reset{display:block;margin:56px auto 0;border:0;background:none;color:#9ca3af;font-size:14px;min-height:44px;padding:0 12px;text-decoration:underline}
+.toast{position:fixed;left:0;right:0;margin:0 auto;width:max-content;bottom:calc(20px + env(safe-area-inset-bottom));max-width:calc(100% - 32px);background:#1f2937;color:#fff;padding:12px 16px;border-radius:12px;font-size:15px;box-shadow:0 4px 12px #0003;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.show{opacity:1}
 </style>
 </head>
 <body>
 <main>
   <div class="nav">
     <button id="prev" aria-label="Bulan sebelumnya">‹</button>
-    <h1 id="month"></h1>
+    <div class="ttl"><h1 id="month"></h1><button id="eye" aria-label="Sembunyikan angka"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path id="eyeSlash" d="M3 3l18 18" hidden/></svg></button></div>
     <button id="next" aria-label="Bulan berikutnya">›</button>
   </div>
   <section class="card">
@@ -66,22 +84,43 @@ input,select{display:block;width:100%;margin-top:4px;font:inherit;font-size:16px
     <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div id="barFill"></div></div>
     <div class="row"><small id="tgtTxt"></small><b id="tgtPct"></b></div>
   </section>
+  <section class="card">
+    <button id="rkTog" class="rk-tog" aria-expanded="false" aria-controls="rkBody"><span id="rkIco">▸</span>Rekap tahun</button>
+    <div id="rkBody" hidden>
+      <div class="rk-nav"><button id="rkPrev" aria-label="Tahun sebelumnya">‹</button><b id="rkYear"></b><button id="rkNext" aria-label="Tahun berikutnya">›</button></div>
+      <div class="row rk-tot"><span id="rkTotLbl"></span><b id="rkTot" class="sav"></b></div>
+      <small id="rkAll" class="muted"></small>
+      <ul id="rkList"></ul>
+    </div>
+  </section>
   <div class="actions">
     <button class="b-in" data-t="in">+ Masuk</button>
     <button class="b-out" data-t="out">− Keluar</button>
     <button class="b-sav" data-t="sav">⬇ Tabung</button>
   </div>
-  <section class="card"><ul id="list"></ul></section>
+  <section class="card">
+    <div class="lh"><b>Transaksi</b><button id="undo" class="undo" disabled>↶ Undo</button></div>
+    <ul id="list"></ul>
+  </section>
+  <button id="reset" class="reset">Reset semua catatan</button>
 </main>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <dialog id="dlg">
   <form method="dialog" id="form">
     <h2 id="dlgTitle"></h2>
     <label>Jumlah (Rp)<input id="fAmt" class="amt" inputmode="numeric" autocomplete="off" required></label>
-    <label id="catWrap">Kategori<select id="fCat"><option>Makan</option><option>Tagihan</option><option>Keluarga</option></select></label>
-    <label>Catatan<input id="fNote" autocomplete="off"></label>
+    <label id="catWrap">Kategori<select id="fCat"></select></label>
     <label>Tanggal<input id="fDate" type="date" required></label>
     <div class="btns"><button type="button" class="cancel" id="fCancel">Batal</button><button class="ok" value="ok">Simpan</button></div>
+  </form>
+</dialog>
+
+<dialog id="rstDlg">
+  <form method="dialog">
+    <h2>Reset</h2>
+    <p>Hapus semua catatan di HP ini? Masih bisa dibatalkan dengan Undo.</p>
+    <div class="btns"><button class="cancel" value="" autofocus>Batal</button><button class="del" value="ok">Hapus semua</button></div>
   </form>
 </dialog>
 
@@ -95,11 +134,21 @@ input,select{display:block;width:100%;margin-top:4px;font:inherit;font-size:16px
 
 <script>
 const KEY = 'uangBulanan.v1';
+const UNDO_KEY = 'uangBulanan.undo';
+const REKAP_KEY = 'uangBulanan.rekapOpen';
+const HIDE_KEY = 'uangBulanan.hide';
+const DEFAULT_TARGET = 2000000;
+const UNDO_MAX = 50;
 const MONTHS = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 const TYPES = {in:'Pemasukan', out:'Pengeluaran', sav:'Tabungan'};
+const CATS = {in: ['Gaji'], out: ['Makan','Tagihan','Keluarga']};
 const $ = id => document.getElementById(id);
 const rp = n => (n < 0 ? '−Rp ' : 'Rp ') + Math.abs(n).toLocaleString('id-ID');
+// nominal di layar; disembunyikan seperti saldo aplikasi bank bila ikon mata aktif
+const money = n => localStorage.getItem(HIDE_KEY) === '1' ? 'Rp ••••••' : rp(n);
 const parseAmt = s => Number(String(s).replace(/\D/g, '')) || 0;
+const label = t => t.cat || TYPES[t.type];
+const norm = s => String(s || '').trim().toLowerCase();
 
 function summarize(txs, target) {
   const s = {in: 0, out: 0, sav: 0};
@@ -108,22 +157,135 @@ function summarize(txs, target) {
   s.pct = target > 0 ? Math.round(s.sav / target * 100) : 0;
   return s;
 }
-// self-check perhitungan
+
+// Data lama: Masuk bercatatan "Gaji" jadi kategori Gaji. Field lain tidak disentuh.
+function migrate(d) {
+  for (const t of d.txs) if (t.type === 'in' && !t.cat && norm(t.note) === 'gaji') t.cat = 'Gaji';
+  return d;
+}
+
+// Operasi per transaksi (pakai id), bukan snapshot, agar bisa dibalik satu per satu.
+function restore(d, txs) {
+  const ids = new Set(d.txs.map(t => t.id));
+  for (const t of txs) if (!ids.has(t.id)) d.txs.push(t);
+}
+function doOp(d, op) {
+  if (op.op === 'add') d.txs.push(op.tx);
+  else if (op.op === 'del') d.txs = d.txs.filter(t => t.id !== op.tx.id);
+  else if (op.op === 'target') d.target = op.to;
+  else if (op.op === 'reset') { d.txs = []; d.target = DEFAULT_TARGET; }
+}
+function undoOp(d, op) {
+  if (op.op === 'add') d.txs = d.txs.filter(t => t.id !== op.tx.id);
+  else if (op.op === 'del') restore(d, [op.tx]);
+  else if (op.op === 'target') d.target = op.from;
+  else if (op.op === 'reset') { restore(d, op.txs); d.target = op.target; }
+}
+function describe(op) {
+  if (op.op === 'add') return 'tambah ' + label(op.tx) + ' ' + money(op.tx.amount);
+  if (op.op === 'del') return 'hapus ' + label(op.tx) + ' ' + money(op.tx.amount);
+  if (op.op === 'target') return 'ubah target ' + money(op.to);
+  return 'reset semua catatan';
+}
+
+function yearRecap(txs, year) {
+  const months = MONTHS.map(() => []);
+  let all = 0;
+  for (const t of txs) {
+    if (t.type === 'sav') all += t.amount;
+    if (+t.date.slice(0,4) === year) months[+t.date.slice(5,7) - 1].push(t);
+  }
+  const rows = months.map(m => m.length ? summarize(m, 0) : null);
+  return {rows, total: rows.reduce((a, s) => a + (s ? s.sav : 0), 0), all};
+}
+
+// self-check
 console.assert((s => s.left === 3500000 && s.pct === 50)(summarize([{type:'in',amount:5000000},{type:'out',amount:500000},{type:'sav',amount:1000000}], 2000000)), 'summarize gagal');
+(() => {
+  const old = {target: 1500000, txs: [
+    {id:1, type:'in', amount:5000000, date:'2026-01-02', note:' GAJI '},
+    {id:2, type:'in', amount:200000, date:'2026-01-03', note:'Jual HP'},
+    {id:3, type:'out', amount:45000, date:'2026-01-04', cat:'Makan', note:'Bakso'},
+    {id:4, type:'sav', amount:300000, date:'2026-01-05', note:''},
+    {id:5, type:'sav', amount:100000, date:'2025-12-30'}]};
+  const d = migrate(JSON.parse(JSON.stringify(old)));
+  console.assert(d.txs[0].cat === 'Gaji' && d.txs[0].note === ' GAJI ' && !d.txs[1].cat && d.txs[2].cat === 'Makan' && d.txs[2].note === 'Bakso' && !d.txs[3].cat, 'migrasi gagal');
+  const r = yearRecap(d.txs, 2026);
+  console.assert(r.total === 300000 && r.all === 400000 && r.rows[0].left === 4855000 && r.rows[1] === null, 'rekap tahunan gagal');
+  const before = JSON.stringify(d), ops = [
+    {op:'add', tx:{id:6, type:'out', amount:10000, date:'2026-01-06'}},
+    {op:'del', tx:d.txs[1]},
+    {op:'target', from:1500000, to:2500000},
+    {op:'reset', txs:null, target:2500000}];
+  for (const op of ops) { if (op.op === 'reset') op.txs = d.txs.slice(); doOp(d, op); }
+  console.assert(d.txs.length === 0 && d.target === DEFAULT_TARGET, 'reset gagal');
+  for (const op of ops.reverse()) undoOp(d, op);
+  d.txs.sort((a, b) => a.id - b.id);
+  console.assert(JSON.stringify(d) === before, 'undo gagal');
+})();
 
 let data;
 try { data = JSON.parse(localStorage.getItem(KEY)) } catch {}
-data = Object.assign({target: 2000000, txs: []}, data);
-const save = () => localStorage.setItem(KEY, JSON.stringify(data));
+data = migrate(Object.assign({target: DEFAULT_TARGET, txs: []}, data));
+let hist;
+try { hist = JSON.parse(localStorage.getItem(UNDO_KEY)) } catch {}
+if (!Array.isArray(hist)) hist = [];
+const save = () => { localStorage.setItem(KEY, JSON.stringify(data)); localStorage.setItem(UNDO_KEY, JSON.stringify(hist)); };
+save();
+
+function act(op) {
+  doOp(data, op);
+  hist.push(op);
+  if (hist.length > UNDO_MAX) hist.splice(0, hist.length - UNDO_MAX);
+  save(); render();
+}
+
+let toastTimer;
+function toast(msg) {
+  $('toast').textContent = msg;
+  $('toast').classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').classList.remove('show'), 3000);
+}
 
 const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset()*6e4).toISOString().slice(0,10); };
 let ym = today().slice(0,7);
+let rkYear = +ym.slice(0,4);
 
 function shift(n) {
   const [y, m] = ym.split('-').map(Number);
   const d = new Date(y, m - 1 + n, 1);
   ym = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0');
+  rkYear = d.getFullYear();
   render();
+}
+
+function renderRekap() {
+  const open = localStorage.getItem(REKAP_KEY) === '1';
+  $('rkTog').setAttribute('aria-expanded', open);
+  $('rkIco').textContent = open ? '▾' : '▸';
+  $('rkBody').hidden = !open;
+  if (!open) return;
+  const r = yearRecap(data.txs, rkYear);
+  $('rkYear').textContent = rkYear;
+  $('rkTotLbl').textContent = 'Ditabung ' + rkYear;
+  $('rkTot').textContent = money(r.total);
+  $('rkAll').textContent = 'Total ditabung semua tahun: ' + money(r.all);
+  const ul = $('rkList');
+  ul.textContent = '';
+  r.rows.forEach((s, i) => {
+    const li = document.createElement('li');
+    li.innerHTML = '<span class="m"></span><span class="r"><b></b><small></small></span>';
+    li.querySelector('.m').textContent = MONTHS[i];
+    if (s) {
+      li.querySelector('b').textContent = money(s.sav);
+      li.querySelector('b').className = 'sav';
+      li.querySelector('small').textContent = 'Sisa ' + money(s.left);
+      if (s.left < 0) li.querySelector('small').className = 'neg';
+    } else li.querySelector('b').textContent = '–';
+    li.onclick = () => { ym = rkYear + '-' + String(i+1).padStart(2,'0'); render(); scrollTo({top: 0, behavior: 'smooth'}); };
+    ul.appendChild(li);
+  });
 }
 
 function render() {
@@ -131,16 +293,21 @@ function render() {
   $('month').textContent = MONTHS[m-1] + ' ' + y;
   const txs = data.txs.filter(t => t.date.startsWith(ym)).sort((a,b) => b.date.localeCompare(a.date) || b.id - a.id);
   const s = summarize(txs, data.target);
-  $('sIn').textContent = rp(s.in);
-  $('sOut').textContent = rp(s.out);
-  $('sSav').textContent = rp(s.sav);
-  $('sLeft').textContent = rp(s.left);
+  const hide = localStorage.getItem(HIDE_KEY) === '1';
+  $('eye').setAttribute('aria-label', hide ? 'Tampilkan angka' : 'Sembunyikan angka');
+  $('eyeSlash').toggleAttribute('hidden', !hide);
+  $('sIn').textContent = money(s.in);
+  $('sOut').textContent = money(s.out);
+  $('sSav').textContent = money(s.sav);
+  $('sLeft').textContent = money(s.left);
   $('sLeft').className = s.left < 0 ? 'neg' : '';
-  $('tgtBtn').textContent = rp(data.target);
-  $('tgtTxt').textContent = rp(s.sav) + ' dari ' + rp(data.target);
+  $('tgtBtn').textContent = money(data.target);
+  $('tgtTxt').textContent = money(s.sav) + ' dari ' + money(data.target);
   $('tgtPct').textContent = s.pct + '%';
   $('barFill').style.width = Math.min(s.pct, 100) + '%';
   $('barFill').parentNode.setAttribute('aria-valuenow', Math.min(s.pct, 100));
+  $('undo').disabled = !hist.length;
+  renderRekap();
   const list = $('list');
   list.textContent = '';
   if (!txs.length) list.innerHTML = '<div class="empty">Belum ada transaksi bulan ini</div>';
@@ -150,13 +317,12 @@ function render() {
     const sign = {in:'+', out:'−', sav:''}[t.type];
     li.innerHTML = `<span class="d"></span><span class="m"><b></b><small></small></span><span class="a ${cls}"></span>`;
     li.querySelector('.d').textContent = +t.date.slice(8);
-    li.querySelector('b').textContent = t.type === 'out' ? t.cat : TYPES[t.type];
-    li.querySelector('small').textContent = t.note || '';
-    li.querySelector('.a').textContent = sign + rp(t.amount);
+    li.querySelector('b').textContent = label(t);
+    // catatan lama: hanya dibaca, disembunyikan bila sama dengan kategorinya
+    li.querySelector('small').textContent = norm(t.note) && norm(t.note) !== norm(t.cat) ? t.note : '';
+    li.querySelector('.a').textContent = hide ? money(t.amount) : sign + rp(t.amount);
     li.onclick = () => {
-      if (confirm(`Hapus transaksi ${li.querySelector('b').textContent} ${rp(t.amount)} tanggal ${+t.date.slice(8)}?`)) {
-        data.txs = data.txs.filter(x => x.id !== t.id); save(); render();
-      }
+      if (confirm(`Hapus transaksi ${label(t)} ${money(t.amount)} tanggal ${+t.date.slice(8)}?`)) act({op: 'del', tx: t});
     };
     list.appendChild(li);
   }
@@ -172,9 +338,10 @@ let curType;
 document.querySelectorAll('.actions button').forEach(b => b.onclick = () => {
   curType = b.dataset.t;
   $('dlgTitle').textContent = b.textContent.trim();
-  $('catWrap').hidden = curType !== 'out';
+  $('catWrap').hidden = !CATS[curType];
+  $('fCat').innerHTML = '<option value="">Tanpa kategori</option>';
+  for (const c of CATS[curType] || []) $('fCat').add(new Option(c));
   $('fAmt').value = '';
-  $('fNote').value = curType === 'in' ? 'Gaji' : '';
   // default tanggal hari ini bila melihat bulan ini, selain itu tgl 1 bulan yang dilihat
   $('fDate').value = today().startsWith(ym) ? today() : ym + '-01';
   $('dlg').showModal();
@@ -184,11 +351,13 @@ $('fCancel').onclick = () => $('dlg').close();
 $('form').onsubmit = e => {
   const amount = parseAmt($('fAmt').value);
   if (!amount || !$('fDate').value) { e.preventDefault(); $('fAmt').focus(); return; }
-  const t = {id: Date.now(), type: curType, amount, date: $('fDate').value, note: $('fNote').value.trim()};
-  if (curType === 'out') t.cat = $('fCat').value;
-  data.txs.push(t); save();
+  let id = Date.now();
+  while (data.txs.some(t => t.id === id)) id++;
+  const t = {id, type: curType, amount, date: $('fDate').value};
+  if (CATS[curType] && $('fCat').value) t.cat = $('fCat').value;
   ym = t.date.slice(0,7);
-  render();
+  rkYear = +ym.slice(0,4);
+  act({op: 'add', tx: t});
 };
 
 $('tgtBtn').onclick = () => { $('tAmt').value = data.target.toLocaleString('id-ID'); $('tgtDlg').showModal(); };
@@ -196,9 +365,24 @@ $('tCancel').onclick = () => $('tgtDlg').close();
 $('tgtForm').onsubmit = e => {
   const n = parseAmt($('tAmt').value);
   if (!n) { e.preventDefault(); return; }
-  data.target = n; save(); render();
+  if (n !== data.target) act({op: 'target', from: data.target, to: n});
 };
 
+$('undo').onclick = () => {
+  const op = hist.pop();
+  if (!op) return;
+  undoOp(data, op); save(); render();
+  toast('Dibatalkan: ' + describe(op));
+};
+$('reset').onclick = () => { $('rstDlg').returnValue = ''; $('rstDlg').showModal(); };
+$('rstDlg').onclose = () => {
+  if ($('rstDlg').returnValue === 'ok') act({op: 'reset', txs: data.txs.slice(), target: data.target});
+};
+
+$('rkTog').onclick = () => { localStorage.setItem(REKAP_KEY, localStorage.getItem(REKAP_KEY) === '1' ? '0' : '1'); renderRekap(); };
+$('rkPrev').onclick = () => { rkYear--; renderRekap(); };
+$('rkNext').onclick = () => { rkYear++; renderRekap(); };
+$('eye').onclick = () => { localStorage.setItem(HIDE_KEY, localStorage.getItem(HIDE_KEY) === '1' ? '0' : '1'); render(); };
 $('prev').onclick = () => shift(-1);
 $('next').onclick = () => shift(1);
 render();
