@@ -1,6 +1,6 @@
 // index.html network-first (versi baru langsung tampil saat online), file lain cache-first; semua tetap jalan offline.
 // Request ke luar origin (sinkron ke script.google.com / googleusercontent.com) dan selain GET tidak pernah disentuh.
-const C = 'uang-bulanan-v7';
+const C = 'uang-bulanan-v8';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(
   caches.open(C).then(c => c.addAll(FILES.map(f => new Request(f, {cache: 'reload'})))).then(() => self.skipWaiting())));

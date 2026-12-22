@@ -62,6 +62,11 @@ dialog h2{margin:0 0 12px;font-size:20px}
 label{display:block;margin-bottom:12px;font-weight:600;font-size:15px}
 input,select{display:block;width:100%;margin-top:4px;font:inherit;font-size:16px;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:inherit}
 .amt{font-size:22px;font-weight:700}
+.seg{display:flex;gap:8px;margin-bottom:12px}
+.seg label{flex:1;margin:0;text-align:center;padding:8px;border:1px solid #cbd5e1;border-radius:10px;cursor:pointer;color:#1d4ed8}
+.seg input{position:absolute;opacity:0;width:1px;margin:0}
+.seg label:has(:checked){background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+.seg label:has(:focus-visible){outline:2px solid #1d4ed8;outline-offset:2px}
 .btns{display:flex;gap:8px;margin-top:4px}
 .btns button{flex:1;min-height:48px;border-radius:12px;border:0;font-weight:700}
 .btns+.btns{margin-top:8px}
@@ -128,9 +133,11 @@ input,select{display:block;width:100%;margin-top:4px;font:inherit;font-size:16px
 <dialog id="dlg">
   <form method="dialog" id="form">
     <h2 id="dlgTitle"></h2>
+    <div id="savMode" class="seg" role="radiogroup" aria-label="Simpan atau ambil tabungan"><label><input type="radio" name="sm" value="in" checked>Simpan</label><label><input type="radio" name="sm" value="out" id="smOut">Ambil</label></div>
     <label>Jumlah (Rp)<input id="fAmt" class="amt" inputmode="numeric" autocomplete="off" required></label>
     <label id="catWrap">Kategori<select id="fCat"></select></label>
     <label>Tanggal<input id="fDate" type="date" required></label>
+    <p id="fErr" class="err" role="alert" hidden></p>
     <div class="btns"><button type="button" class="cancel" id="fCancel">Batal</button><button class="ok" value="ok">Simpan</button></div>
   </form>
 </dialog>
@@ -184,7 +191,11 @@ const hidden = () => localStorage.getItem(HIDE_KEY) === '1';
 // nominal di layar; disembunyikan seperti saldo aplikasi bank bila ikon mata aktif
 const money = n => hidden() ? 'Rp ••••••' : rp(n);
 const parseAmt = s => Number(String(s).replace(/\D/g, '')) || 0;
-const label = t => t.cat || TYPES[t.type];
+// ambil tabungan = record Tabungan dengan amount negatif: diterima Code.gs yang ter-deploy dan terhitung benar di versi app lama
+const isWd = t => t.type === 'sav' && t.amount < 0;
+const label = t => t.cat || (isWd(t) ? 'Ambil tabungan' : TYPES[t.type]);
+// saldo tabungan semua bulan sampai tanggal itu
+const savBal = (txs, date) => txs.reduce((a, t) => a + (t.type === 'sav' && t.date <= date ? t.amount : 0), 0);
 const norm = s => String(s || '').trim().toLowerCase();
 
 // semua pemasukan − semua pengeluaran; yang ditabung tetap milik pemilik
@@ -195,7 +206,7 @@ function summarize(txs, target) {
   const s = {in: 0, out: 0, sav: 0};
   for (const t of txs) s[t.type] += t.amount;
   s.left = s.in - s.out - s.sav;
-  s.pct = target > 0 ? Math.round(s.sav / target * 100) : 0;
+  s.pct = target > 0 ? Math.max(0, Math.round(s.sav / target * 100)) : 0;
   return s;
 }
 
@@ -268,6 +279,13 @@ function yearRecap(txs, year) {
 console.assert(total([{type:'in',amount:5000},{type:'out',amount:1200},{type:'sav',amount:800},{type:'in',amount:100}]) === 3900, 'total gagal');
 console.assert(safe({left:3000, sav:500}, 2000) === 1500 && safe({left:3000, sav:2500}, 2000) === 3000 && safe({left:1000, sav:0}, 2000) === 0 && safe({left:-500, sav:0}, 0) === 0, 'uang aman gagal');
 console.assert((s => s.left === 3500000 && s.pct === 50)(summarize([{type:'in',amount:5000000},{type:'out',amount:500000},{type:'sav',amount:1000000}], 2000000)), 'summarize gagal');
+(() => {
+  const txs = [{type:'in',amount:5000000,date:'2026-11-01'},{type:'sav',amount:1000000,date:'2026-11-02'},{type:'sav',amount:-300000,date:'2026-12-05'},{type:'out',amount:100000,date:'2026-12-06'}];
+  const s = summarize(txs.slice(2), 2000000), r = yearRecap(txs, 2026);
+  console.assert(s.sav === -300000 && s.left === 200000 && s.pct === 0 && safe(s, 2000000) === 0 && total(txs) === 4900000 &&
+    r.total === 700000 && r.all === 700000 && r.rows[11].sav === -300000 && savBal(txs, '2026-12-04') === 1000000 && savBal(txs, '2026-11-01') === 0 &&
+    savBal(txs, '2026-12-31') === 700000 && label(txs[2]) === 'Ambil tabungan' && label(txs[1]) === 'Tabungan', 'ambil tabungan gagal');
+})();
 (() => {
   const old = {target: 1500000, txs: [
     {id:1, type:'in', amount:5000000, date:'2026-01-02', note:' GAJI '},
@@ -395,6 +413,7 @@ function render() {
   for (const t of txs) {
     const li = document.createElement('li');
     const cls = {in:'pos', out:'neg', sav:'sav'}[t.type];
+    // Ambil tabungan: amount negatif, rp() memberi tanda minus
     const sign = {in:'+', out:'−', sav:''}[t.type];
     li.innerHTML = `<span class="d"></span><span class="m"><b></b><small></small></span><span class="a ${cls}"></span>`;
     li.querySelector('.d').textContent = +t.date.slice(8);
@@ -420,6 +439,9 @@ document.querySelectorAll('.actions button').forEach(b => b.onclick = () => {
   curType = b.dataset.t;
   $('dlgTitle').textContent = b.textContent.trim();
   $('catWrap').hidden = !CATS[curType];
+  $('savMode').hidden = curType !== 'sav';
+  $('savMode').querySelector('input').checked = true;
+  $('fErr').hidden = true;
   $('fCat').innerHTML = '<option value="">Tanpa kategori</option>';
   for (const c of CATS[curType] || []) $('fCat').add(new Option(c));
   $('fAmt').value = '';
@@ -432,7 +454,17 @@ $('fCancel').onclick = () => $('dlg').close();
 $('form').onsubmit = e => {
   const amount = parseAmt($('fAmt').value);
   if (!amount || !$('fDate').value) { e.preventDefault(); $('fAmt').focus(); return; }
-  const t = {id: newId(), kind: 'tx', type: curType, amount, date: $('fDate').value, deleted: false};
+  const date = $('fDate').value, wd = curType === 'sav' && $('smOut').checked;
+  if (wd) {
+    const bal = savBal(live(data), date);
+    if (amount > bal) {
+      e.preventDefault();
+      $('fErr').textContent = 'Tabungan tidak cukup. Saldo sampai tanggal itu ' + money(Math.max(0, bal)) + '.';
+      $('fErr').hidden = false;
+      return;
+    }
+  }
+  const t = {id: newId(), kind: 'tx', type: curType, amount: wd ? -amount : amount, date, deleted: false};
   if (CATS[curType] && $('fCat').value) t.cat = $('fCat').value;
   ym = t.date.slice(0,7);
   rkYear = +ym.slice(0,4);
