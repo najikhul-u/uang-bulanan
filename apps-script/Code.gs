@@ -1,7 +1,6 @@
 /**
- * @OnlyCurrentDoc
- *
- * Sinkron Uang Bulanan: Apps Script yang terikat ke Google Sheet ini, di-deploy sebagai
+ * Sinkron Uang Bulanan: Apps Script mandiri (standalone) yang menulis ke Google Sheet dengan id di
+ * Script Property SHEET_ID (tanpa SHEET_ID: Sheet tempat script ini terikat), di-deploy sebagai
  * Aplikasi web (Jalankan sebagai: Saya, Akses: Siapa saja).
  *
  * Kontrak untuk klien:
@@ -22,6 +21,7 @@ var SHEET_TX = 'Transaksi';
 var SHEET_DATA = '_sinkron';
 var TZ = 'Asia/Jakarta';
 var JENIS = {in: 'Masuk', out: 'Keluar', sav: 'Tabung'};
+var LAGI_ = 'Untuk melihat kode sinkron lagi, buka project Apps Script <b>Uang Bulanan</b>, pilih fungsi <b>tampilkanKodeSinkronLagi</b>, klik <b>Jalankan</b>, lalu buka link ini lagi.';
 
 function doPost(e) {
   var lock = LockService.getScriptLock();
@@ -43,7 +43,7 @@ function doPost(e) {
       if (!r) return json_({ok: false, error: 'Ada data dengan format tidak dikenali (urutan ke-' + (i + 1) + ').'});
       incoming.push(r);
     }
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var ss = spreadsheet_();
     var res = merge_(readRecords_(ss), incoming);
     if (res.changed || !ss.getSheetByName(SHEET_TX)) writeRecords_(ss, res.records);
     return json_({ok: true, records: res.records, serverTime: Date.now()});
@@ -67,30 +67,23 @@ function doGet() {
     var p = PropertiesService.getScriptProperties();
     p.setProperty('EXEC_URL', url);
     if (p.getProperty('CODE_SHOWN')) {
-      return page_('Sudah tersambung', '<p>Untuk melihat kode sinkron lagi, buka Google Sheet-nya lalu pilih menu <b>Uang Bulanan &gt; Tampilkan kode sinkron lagi</b>.</p>');
+      return page_('Sudah tersambung', '<p>' + LAGI_ + '</p>');
     }
     p.setProperty('CODE_SHOWN', '1');
-    return codePage_(url + '#' + getSecret_(), 'Halaman ini hanya muncul sekali. Untuk melihatnya lagi, buka Google Sheet-nya lalu pilih menu <b>Uang Bulanan &gt; Tampilkan kode sinkron lagi</b>.');
+    return codePage_(url + '#' + getSecret_(), 'Halaman ini hanya muncul sekali. ' + LAGI_);
   } finally {
     lock.releaseLock();
   }
 }
 
-function onOpen() {
-  SpreadsheetApp.getUi().createMenu('Uang Bulanan')
-    .addItem('Tampilkan kode sinkron lagi', 'tampilkanKodeSinkron')
-    .addToUi();
+// Hanya pemilik project yang bisa menjalankan ini dari editor: kunjungan berikutnya ke URL /exec menampilkan kode sekali lagi.
+function tampilkanKodeSinkronLagi() {
+  PropertiesService.getScriptProperties().deleteProperty('CODE_SHOWN');
 }
 
-// Hanya penyunting Sheet yang bisa menjalankan menu ini, jadi kode boleh langsung ditampilkan.
-function tampilkanKodeSinkron() {
-  var ui = SpreadsheetApp.getUi();
-  var url = PropertiesService.getScriptProperties().getProperty('EXEC_URL');
-  if (!url) {
-    ui.alert('Buka dulu link Aplikasi web (yang berakhiran /exec) sekali di browser, lalu coba lagi.');
-    return;
-  }
-  ui.showModalDialog(codePage_(url + '#' + getSecret_(), '').setWidth(480).setHeight(320), 'Kode sinkron');
+function spreadsheet_() {
+  var id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
+  return id ? SpreadsheetApp.openById(id) : SpreadsheetApp.getActiveSpreadsheet();
 }
 
 function getSecret_() {
