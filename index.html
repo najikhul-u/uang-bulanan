@@ -321,6 +321,9 @@ console.assert((s => s.left === 3500000 && s.pct === 50)(summarize([{type:'in',a
     summarize([em[0], txs[0]], 0).left === 4700000 && y.total === 700000 && y.all === 700000 && y.rows[10].left === 3700000 &&
     savBal(all, undefined, true) === 200000 && savBal(all, '2026-12-06', true) === 300000 && savBal(all, '2026-11-02', true) === 0 && savBal(all, '2026-12-31') === 700000 &&
     label(em[0]) === 'Uang darurat' && label(em[1]) === 'Ambil darurat', 'uang darurat gagal');
+  // kartu darurat: saldo sampai akhir bulan yang dilihat (ym + '-31')
+  console.assert(savBal(all, '2026-10-31', true) === 0 && savBal(all, '2026-11-31', true) === 300000 && savBal(all, '2026-12-31', true) === 200000 &&
+    savBal(all, '2027-01-31', true) === 200000, 'saldo darurat per bulan gagal');
 })();
 (() => {
   const old = {target: 1500000, txs: [
