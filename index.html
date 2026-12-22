@@ -446,7 +446,8 @@ function render() {
   $('tgtPct').textContent = s.pct + '%';
   $('barFill').style.width = Math.min(s.pct, 100) + '%';
   $('barFill').parentNode.setAttribute('aria-valuenow', Math.min(s.pct, 100));
-  const emB = savBal(live(data), undefined, true), emT = tgt(data, EM_TARGET_ID).value;
+  // saldo darurat sampai akhir bulan yang dilihat: bulan sebelum mulai menyimpan tetap 0, bulan berikutnya membawa saldo
+  const emB = savBal(live(data), ym + '-31', true), emT = tgt(data, EM_TARGET_ID).value;
   const emPct = Math.min(100, Math.max(0, Math.round(emB / emT * 100)));
   $('emBal').textContent = money(emB);
   $('emTgtBtn').textContent = money(emT);
