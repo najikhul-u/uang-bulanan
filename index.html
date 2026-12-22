@@ -17,13 +17,17 @@ body{margin:0;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif
 main{max-width:430px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
 button{font:inherit;cursor:pointer;touch-action:manipulation}
 .nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
-.nav h1{font-size:20px;margin:0}
+.nav h1{font-size:20px;margin:0;white-space:nowrap}
+@media (max-width:380px){.nav h1{font-size:17px}.nav #prev,.nav #next{width:40px}}
+@media (max-width:340px){.nav h1{font-size:15px}}
 .ttl{display:flex;align-items:center;gap:2px}
-.nav #eye,.nav #cloud{width:36px;height:44px;background:none;color:#6b7280;display:flex;align-items:center;justify-content:center;position:relative}
+.nav #eye,.nav #cloud,.nav #refresh{width:36px;height:44px;background:none;color:#6b7280;display:flex;align-items:center;justify-content:center;position:relative}
 #cloud[data-s=ok],#cloud[data-s=busy]{color:#0f766e}
 #cloud[data-s=busy] svg{animation:pulse .8s ease-in-out infinite alternate}
 @keyframes pulse{to{opacity:.3}}
-@media (prefers-reduced-motion:reduce){#cloud[data-s=busy] svg{animation:none;opacity:.5}}
+#refresh.spin svg{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){#cloud[data-s=busy] svg,#refresh.spin svg{animation:none;opacity:.5}}
 #cloud[data-s=err]{color:#b91c1c}
 #cloud[data-s=err]::after,#cloud[data-s=off]::after{content:"";position:absolute;top:9px;right:3px;width:9px;height:9px;border-radius:50%;background:#b91c1c;border:2px solid #f1f5f4}
 #cloud[data-s=off]::after{background:#d97706}
@@ -81,7 +85,7 @@ input,select{display:block;width:100%;margin-top:4px;font:inherit;font-size:16px
 <main>
   <div class="nav">
     <button id="prev" aria-label="Bulan sebelumnya">‹</button>
-    <div class="ttl"><h1 id="month"></h1><button id="eye" aria-label="Sembunyikan angka"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path id="eyeSlash" d="M3 3l18 18" hidden/></svg></button><button id="cloud" aria-label="Sinkron"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg></button></div>
+    <div class="ttl"><h1 id="month"></h1><button id="eye" aria-label="Sembunyikan angka"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path id="eyeSlash" d="M3 3l18 18" hidden/></svg></button><button id="cloud" aria-label="Sinkron"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg></button><button id="refresh" aria-label="Sinkron sekarang"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button></div>
     <button id="next" aria-label="Bulan berikutnya">›</button>
   </div>
   <section class="card">
@@ -454,13 +458,21 @@ $('next').onclick = () => shift(1);
 // request, tidak pernah ditampilkan atau ditulis ke console.
 const syncCode = () => localStorage.getItem(SYNC_KEY);
 const NET_ERR = 'Tidak bisa menghubungi server sinkron. Periksa internet, dan pastikan deployment Apps Script diatur Akses: Siapa saja.';
-let syncSt = '', syncMsg = '', syncBusy = false, syncAgain = false, syncTimer = 0;
-function setSync(st, msg = '') { syncSt = st; syncMsg = msg; renderSync(); }
+let syncSt = '', syncMsg = '', syncBusy = false, syncAgain = false, syncTimer = 0, manual = false;
+function setSync(st, msg = '') {
+  syncSt = st; syncMsg = msg;
+  // hasil ketukan ↻ ditampilkan sekali sebagai pesan singkat
+  const done = manual && st !== 'busy';
+  if (done) manual = false;
+  renderSync();
+  if (done && st) toast(st === 'ok' ? 'Diperbarui' : $('syncStatus').textContent);
+}
 function renderSync() {
   const on = !!syncCode(), st = on ? syncSt : '';
   const txt = !on ? 'belum diatur' : {busy: 'Menyinkronkan…', ok: 'Tersinkron ' + syncMsg, off: 'Offline, nanti disinkron otomatis', err: syncMsg}[st] || '';
   $('cloud').dataset.s = st;
   $('cloud').setAttribute('aria-label', 'Sinkron: ' + txt);
+  $('refresh').classList.toggle('spin', manual);
   $('syncForm').hidden = on;
   $('syncOn').hidden = !on;
   $('syncStatus').textContent = txt;
@@ -507,6 +519,14 @@ async function sync() {
   }
 }
 $('cloud').onclick = () => { renderSync(); $('syncDlg').showModal(); };
+$('refresh').onclick = () => {
+  if (!syncCode()) return $('cloud').click();
+  manual = true;
+  renderSync();
+  sync();
+};
+// selama app terlihat: tarik perubahan dari HP lain tiap 30 detik
+setInterval(() => { if (document.visibilityState === 'visible' && navigator.onLine && !syncBusy) sync(); }, 30000);
 $('syncCancel').onclick = () => $('syncDlg').close();
 // kode yang ditempel tidak dibiarkan di layar
 $('syncDlg').onclose = () => { $('syncCode').value = ''; $('syncErr').hidden = true; };
