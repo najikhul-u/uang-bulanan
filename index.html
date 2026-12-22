@@ -40,7 +40,10 @@ button{font:inherit;cursor:pointer;touch-action:manipulation}
 .tot{font-size:12px;color:#6b7280;margin:0 0 2px 4px}.tot b{font-size:14px;color:#1f2937;margin-left:4px}
 .aman span+span{text-align:right}.aman small{display:block;color:#6b7280;font-size:13px;font-weight:400}
 .sisa{border-top:1px solid #e5e7eb;margin-top:8px;padding-top:10px;font-weight:700;font-size:22px}
-.neg{color:#b91c1c}.pos{color:#15803d}.sav{color:#1d4ed8}
+.neg{color:#b91c1c}.pos{color:#15803d}.sav{color:#1d4ed8}.em{color:#b45309}
+.bar.em div{background:#b45309}
+.em-act{display:flex;gap:8px;margin-top:8px}
+.em-act button{flex:1;min-height:44px;border:1px solid #b45309;border-radius:10px;background:#fff;color:#b45309;font-weight:700}
 .target{display:flex;justify-content:space-between;align-items:baseline}
 .target button{border:0;background:none;color:#0f766e;font-weight:600;padding:8px 0;text-decoration:underline dotted}
 .bar{height:12px;background:#e5e7eb;border-radius:6px;overflow:hidden;margin-top:6px}
@@ -100,13 +103,20 @@ input,select{display:block;width:100%;margin-top:4px;font:inherit;font-size:16px
     <div class="row"><span>Pemasukan</span><b id="sIn" class="pos"></b></div>
     <div class="row"><span>Pengeluaran</span><b id="sOut" class="neg"></b></div>
     <div class="row"><span>Ditabung</span><b id="sSav" class="sav"></b></div>
+    <div class="row" id="sEmRow"><span>Uang darurat</span><b id="sEm" class="em"></b></div>
     <div class="row sisa"><span>Sisa</span><span id="sLeft"></span></div>
-    <div class="row aman"><span>Uang aman buat jajan</span><span><b id="sSafe"></b><small id="sDay"></small></span></div>
+    <div class="row aman"><span>Uang aman</span><span><b id="sSafe"></b><small id="sDay"></small></span></div>
   </section>
   <section class="card">
     <div class="target"><span>Target tabungan</span><button id="tgtBtn" aria-label="Ubah target tabungan"></button></div>
     <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div id="barFill"></div></div>
     <div class="row"><small id="tgtTxt"></small><b id="tgtPct"></b></div>
+  </section>
+  <section class="card">
+    <div class="row"><b>Uang darurat</b><b id="emBal" class="em"></b></div>
+    <div class="bar em" role="progressbar" aria-label="Uang darurat menuju target" aria-valuemin="0" aria-valuemax="100"><div id="emFill"></div></div>
+    <div class="target"><small>Target <button id="emTgtBtn" aria-label="Ubah target uang darurat"></button></small><b id="emPct"></b></div>
+    <div class="em-act"><button data-m="in">+ Simpan</button><button data-m="out">− Ambil</button></div>
   </section>
   <section class="card">
     <button id="rkTog" class="rk-tog" aria-expanded="false" aria-controls="rkBody"><span id="rkIco">▸</span>Rekap tahun</button>
@@ -152,7 +162,7 @@ input,select{display:block;width:100%;margin-top:4px;font:inherit;font-size:16px
 
 <dialog id="tgtDlg">
   <form method="dialog" id="tgtForm">
-    <h2>Target tabungan per bulan</h2>
+    <h2 id="tgtTitle"></h2>
     <label>Jumlah (Rp)<input id="tAmt" class="amt" inputmode="numeric" autocomplete="off" required></label>
     <div class="btns"><button type="button" class="cancel" id="tCancel">Batal</button><button class="ok">Simpan</button></div>
   </form>
@@ -181,6 +191,11 @@ const HIDE_KEY = 'uangBulanan.hide';
 const SYNC_KEY = 'uangBulanan.sync';
 const TARGET_ID = 'setting:target';
 const DEFAULT_TARGET = 2000000;
+const EM_TARGET_ID = 'setting:targetDarurat';
+const DEFAULT_EM_TARGET = 500000;
+// Uang darurat = record Tabungan berkategori ini (ambil: amount negatif). Code.gs yang ter-deploy menerimanya
+// (sheet: Jenis "Tabung", Kategori "Uang darurat"); versi app lama tetap menghitung Sisa dan Total uang dengan benar.
+const EM_CAT = 'Uang darurat';
 const UNDO_MAX = 50;
 const MONTHS = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 const TYPES = {in:'Pemasukan', out:'Pengeluaran', sav:'Tabungan'};
@@ -193,9 +208,10 @@ const money = n => hidden() ? 'Rp ••••••' : rp(n);
 const parseAmt = s => Number(String(s).replace(/\D/g, '')) || 0;
 // ambil tabungan = record Tabungan dengan amount negatif: diterima Code.gs yang ter-deploy dan terhitung benar di versi app lama
 const isWd = t => t.type === 'sav' && t.amount < 0;
-const label = t => t.cat || (isWd(t) ? 'Ambil tabungan' : TYPES[t.type]);
-// saldo tabungan semua bulan sampai tanggal itu
-const savBal = (txs, date) => txs.reduce((a, t) => a + (t.type === 'sav' && t.date <= date ? t.amount : 0), 0);
+const isEm = t => t.type === 'sav' && t.cat === EM_CAT;
+const label = t => isEm(t) ? (t.amount < 0 ? 'Ambil darurat' : EM_CAT) : t.cat || (isWd(t) ? 'Ambil tabungan' : TYPES[t.type]);
+// saldo tabungan (em: uang darurat) semua bulan sampai tanggal itu; tanpa tanggal: semua
+const savBal = (txs, date, em = false) => txs.reduce((a, t) => a + (t.type === 'sav' && isEm(t) === em && !(t.date > date) ? t.amount : 0), 0);
 const norm = s => String(s || '').trim().toLowerCase();
 
 // semua pemasukan − semua pengeluaran; yang ditabung tetap milik pemilik
@@ -203,9 +219,9 @@ const total = txs => txs.reduce((a, t) => a + (t.type === 'in' ? t.amount : t.ty
 // sisa bulan dikurangi kekurangan target tabungan bulan itu, minimal 0
 const safe = (s, target) => Math.max(0, s.left - Math.max(0, target - s.sav));
 function summarize(txs, target) {
-  const s = {in: 0, out: 0, sav: 0};
-  for (const t of txs) s[t.type] += t.amount;
-  s.left = s.in - s.out - s.sav;
+  const s = {in: 0, out: 0, sav: 0, em: 0};
+  for (const t of txs) s[isEm(t) ? 'em' : t.type] += t.amount;
+  s.left = s.in - s.out - s.sav - s.em;
   s.pct = target > 0 ? Math.max(0, Math.round(s.sav / target * 100)) : 0;
   return s;
 }
@@ -213,20 +229,24 @@ function summarize(txs, target) {
 // Data = {records}: record sinkron {id, kind:"tx"|"setting", updatedAt, deleted, ...} (kontrak di apps-script/Code.gs).
 // Hapus = tombstone (deleted:true), jadi tampilan dan hitungan hanya memakai live().
 const live = d => d.records.filter(r => r.kind === 'tx' && !r.deleted);
-const tgt = d => d.records.find(r => r.id === TARGET_ID);
+const tgt = (d, id = TARGET_ID) => d.records.find(r => r.id === id);
 // unik antar-HP: waktu + bagian acak
 const newId = () => Date.now() + '-' + Math.random().toString(36).slice(2, 10);
 
 // Format v3: {target:number, txs:[{id:number,...}]}. updatedAt diambil dari id lama (Date.now() saat dibuat) agar sama di semua HP.
 const toTx = t => ({...t, id: String(t.id), kind: 'tx', updatedAt: t.updatedAt ?? (Number(t.id) || 0), deleted: t.deleted === true});
 function migrate(d) {
-  if (Array.isArray(d.records)) return d;
-  const txs = (d.txs || []).map(toTx);
-  // Masuk bercatatan "Gaji" jadi kategori Gaji. Field lain tidak disentuh.
-  for (const t of txs) if (t.type === 'in' && !t.cat && norm(t.note) === 'gaji') t.cat = 'Gaji';
-  // target yang belum pernah diubah kalah dari target yang diatur di HP lain
-  const target = d.target ?? DEFAULT_TARGET;
-  return {records: txs.concat({id: TARGET_ID, kind: 'setting', key: 'target', value: target, updatedAt: target === DEFAULT_TARGET ? 0 : 1, deleted: false})};
+  if (!Array.isArray(d.records)) {
+    const txs = (d.txs || []).map(toTx);
+    // Masuk bercatatan "Gaji" jadi kategori Gaji. Field lain tidak disentuh.
+    for (const t of txs) if (t.type === 'in' && !t.cat && norm(t.note) === 'gaji') t.cat = 'Gaji';
+    // target yang belum pernah diubah kalah dari target yang diatur di HP lain
+    const target = d.target ?? DEFAULT_TARGET;
+    d = {records: txs.concat({id: TARGET_ID, kind: 'setting', key: 'target', value: target, updatedAt: target === DEFAULT_TARGET ? 0 : 1, deleted: false})};
+  }
+  // data sebelum ada uang darurat; updatedAt 0 kalah dari target yang diatur di HP lain
+  if (!tgt(d, EM_TARGET_ID)) d.records.push({id: EM_TARGET_ID, kind: 'setting', key: 'targetDarurat', value: DEFAULT_EM_TARGET, updatedAt: 0, deleted: false});
+  return d;
 }
 
 // Tulis versi baru record. updatedAt selalu melewati versi yang diganti, walau jam HP lain lebih maju.
@@ -239,14 +259,23 @@ function put(d, r) {
 function doOp(d, op) {
   if (op.op === 'add') put(d, op.tx);
   else if (op.op === 'del') put(d, {...op.tx, deleted: true});
-  else if (op.op === 'target') put(d, {...tgt(d), value: op.to});
-  else if (op.op === 'reset') { for (const t of op.txs) put(d, {...t, deleted: true}); put(d, {...tgt(d), value: DEFAULT_TARGET}); }
+  else if (op.op === 'target') put(d, {...tgt(d, op.id), value: op.to});
+  else if (op.op === 'reset') {
+    for (const t of op.txs) put(d, {...t, deleted: true});
+    put(d, {...tgt(d), value: DEFAULT_TARGET});
+    put(d, {...tgt(d, EM_TARGET_ID), value: DEFAULT_EM_TARGET});
+  }
 }
 function undoOp(d, op) {
   if (op.op === 'add') put(d, {...op.tx, deleted: true});
   else if (op.op === 'del') put(d, {...op.tx, deleted: false});
-  else if (op.op === 'target') put(d, {...tgt(d), value: op.from});
-  else if (op.op === 'reset') { for (const t of op.txs) put(d, {...t, deleted: false}); put(d, {...tgt(d), value: op.target}); }
+  else if (op.op === 'target') put(d, {...tgt(d, op.id), value: op.from});
+  else if (op.op === 'reset') {
+    for (const t of op.txs) put(d, {...t, deleted: false});
+    put(d, {...tgt(d), value: op.target});
+    // reset dari versi sebelum uang darurat tidak menyimpan emTarget
+    if (op.emTarget != null) put(d, {...tgt(d, EM_TARGET_ID), value: op.emTarget});
+  }
 }
 
 // Hasil server + record lokal yang lebih baru (diubah selama request); seri dimenangkan server, sama seperti Code.gs.
@@ -260,7 +289,7 @@ function merge(local, server) {
 function describe(op) {
   if (op.op === 'add') return 'tambah ' + label(op.tx) + ' ' + money(op.tx.amount);
   if (op.op === 'del') return 'hapus ' + label(op.tx) + ' ' + money(op.tx.amount);
-  if (op.op === 'target') return 'ubah target ' + money(op.to);
+  if (op.op === 'target') return 'ubah target ' + (op.id === EM_TARGET_ID ? 'darurat ' : '') + money(op.to);
   return 'reset semua catatan';
 }
 
@@ -268,7 +297,7 @@ function yearRecap(txs, year) {
   const months = MONTHS.map(() => []);
   let all = 0;
   for (const t of txs) {
-    if (t.type === 'sav') all += t.amount;
+    if (t.type === 'sav' && !isEm(t)) all += t.amount;
     if (+t.date.slice(0,4) === year) months[+t.date.slice(5,7) - 1].push(t);
   }
   const rows = months.map(m => m.length ? summarize(m, 0) : null);
@@ -285,6 +314,12 @@ console.assert((s => s.left === 3500000 && s.pct === 50)(summarize([{type:'in',a
   console.assert(s.sav === -300000 && s.left === 200000 && s.pct === 0 && safe(s, 2000000) === 0 && total(txs) === 4900000 &&
     r.total === 700000 && r.all === 700000 && r.rows[11].sav === -300000 && savBal(txs, '2026-12-04') === 1000000 && savBal(txs, '2026-11-01') === 0 &&
     savBal(txs, '2026-12-31') === 700000 && label(txs[2]) === 'Ambil tabungan' && label(txs[1]) === 'Tabungan', 'ambil tabungan gagal');
+  const em = [{type:'sav',cat:EM_CAT,amount:300000,date:'2026-11-03'},{type:'sav',cat:EM_CAT,amount:-100000,date:'2026-12-07'},{type:'in',amount:1000000,date:'2026-12-01'}];
+  const all = txs.concat(em), d = summarize(all.filter(t => t.date.startsWith('2026-12')), 2000000), y = yearRecap(all, 2026);
+  console.assert(d.em === -100000 && d.sav === -300000 && d.left === 1300000 && safe(d, 2000000) === 0 && total(all) === 5900000 &&
+    summarize([em[0], txs[0]], 0).left === 4700000 && y.total === 700000 && y.all === 700000 && y.rows[10].left === 3700000 &&
+    savBal(all, undefined, true) === 200000 && savBal(all, '2026-12-06', true) === 300000 && savBal(all, '2026-11-02', true) === 0 && savBal(all, '2026-12-31') === 700000 &&
+    label(em[0]) === 'Uang darurat' && label(em[1]) === 'Ambil darurat', 'uang darurat gagal');
 })();
 (() => {
   const old = {target: 1500000, txs: [
@@ -295,17 +330,19 @@ console.assert((s => s.left === 3500000 && s.pct === 50)(summarize([{type:'in',a
     {id:5, type:'sav', amount:100000, date:'2025-12-30'}]};
   const d = migrate(JSON.parse(JSON.stringify(old))), L = live(d);
   console.assert(L.length === 5 && L.every(t => t.id === String(t.updatedAt) && t.kind === 'tx' && t.deleted === false) && tgt(d).value === 1500000 && tgt(d).updatedAt === 1 && migrate(d) === d &&
+    tgt(d, EM_TARGET_ID).value === DEFAULT_EM_TARGET && tgt(d, EM_TARGET_ID).updatedAt === 0 && d.records.length === 7 &&
     L[0].cat === 'Gaji' && L[0].note === ' GAJI ' && !L[1].cat && L[2].cat === 'Makan' && L[2].note === 'Bakso' && !L[3].cat, 'migrasi gagal');
   const r = yearRecap(L, 2026);
   console.assert(r.total === 300000 && r.all === 400000 && r.rows[0].left === 4855000 && r.rows[1] === null, 'rekap tahunan gagal');
-  const snap = () => JSON.stringify([live(d).map(({updatedAt, ...t}) => t).sort((a, b) => a.id.localeCompare(b.id)), tgt(d).value]);
+  const snap = () => JSON.stringify([live(d).map(({updatedAt, ...t}) => t).sort((a, b) => a.id.localeCompare(b.id)), tgt(d).value, tgt(d, EM_TARGET_ID).value]);
   const before = snap(), ops = [
     {op:'add', tx:{id:'6', kind:'tx', type:'out', amount:10000, date:'2026-01-06', deleted:false}},
     {op:'del', tx:L[1]},
     {op:'target', from:1500000, to:2500000},
-    {op:'reset', txs:null, target:2500000}];
+    {op:'target', id:EM_TARGET_ID, from:DEFAULT_EM_TARGET, to:800000},
+    {op:'reset', txs:null, target:2500000, emTarget:800000}];
   for (const op of ops) { if (op.op === 'reset') op.txs = live(d); doOp(d, op); }
-  console.assert(live(d).length === 0 && d.records.length === 7 && tgt(d).value === DEFAULT_TARGET, 'reset gagal');
+  console.assert(live(d).length === 0 && d.records.length === 8 && tgt(d).value === DEFAULT_TARGET && tgt(d, EM_TARGET_ID).value === DEFAULT_EM_TARGET, 'reset gagal');
   for (const op of ops.reverse()) undoOp(d, op);
   console.assert(snap() === before && d.records.every(r => r.updatedAt > 1e12), 'undo gagal');
   const m = merge([{id:'a', updatedAt:5, v:1}, {id:'b', updatedAt:9, v:1}, {id:'c', updatedAt:1, v:1}], [{id:'a', updatedAt:5, v:2}, {id:'b', updatedAt:8, v:2}, {id:'d', updatedAt:1, v:2}]);
@@ -392,6 +429,9 @@ function render() {
   $('sIn').textContent = money(s.in);
   $('sOut').textContent = money(s.out);
   $('sSav').textContent = money(s.sav);
+  // baris darurat hanya bila bulan ini ada simpan/ambil darurat, agar Sisa tetap bisa dihitung dari kartu
+  $('sEmRow').hidden = !s.em;
+  $('sEm').textContent = money(s.em);
   $('sLeft').textContent = money(s.left);
   $('sLeft').className = s.left < 0 && !hide ? 'neg' : '';
   const aman = safe(s, target), td = today();
@@ -405,6 +445,13 @@ function render() {
   $('tgtPct').textContent = s.pct + '%';
   $('barFill').style.width = Math.min(s.pct, 100) + '%';
   $('barFill').parentNode.setAttribute('aria-valuenow', Math.min(s.pct, 100));
+  const emB = savBal(live(data), undefined, true), emT = tgt(data, EM_TARGET_ID).value;
+  const emPct = Math.min(100, Math.max(0, Math.round(emB / emT * 100)));
+  $('emBal').textContent = money(emB);
+  $('emTgtBtn').textContent = money(emT);
+  $('emPct').textContent = emPct + '%';
+  $('emFill').style.width = emPct + '%';
+  $('emFill').parentNode.setAttribute('aria-valuenow', emPct);
   $('undo').disabled = !hist.length;
   renderRekap();
   const list = $('list');
@@ -412,7 +459,7 @@ function render() {
   if (!txs.length) list.innerHTML = '<div class="empty">Belum ada transaksi bulan ini</div>';
   for (const t of txs) {
     const li = document.createElement('li');
-    const cls = {in:'pos', out:'neg', sav:'sav'}[t.type];
+    const cls = isEm(t) ? 'em' : {in:'pos', out:'neg', sav:'sav'}[t.type];
     // Ambil tabungan: amount negatif, rp() memberi tanda minus
     const sign = {in:'+', out:'−', sav:''}[t.type];
     li.innerHTML = `<span class="d"></span><span class="m"><b></b><small></small></span><span class="a ${cls}"></span>`;
@@ -435,12 +482,12 @@ for (const id of ['fAmt','tAmt']) $(id).addEventListener('input', e => {
 });
 
 let curType;
-document.querySelectorAll('.actions button').forEach(b => b.onclick = () => {
-  curType = b.dataset.t;
-  $('dlgTitle').textContent = b.textContent.trim();
+function openForm(type, title, mode = 'in') {
+  curType = type;
+  $('dlgTitle').textContent = title;
   $('catWrap').hidden = !CATS[curType];
-  $('savMode').hidden = curType !== 'sav';
-  $('savMode').querySelector('input').checked = true;
+  $('savMode').hidden = curType !== 'sav' && curType !== 'em';
+  $('savMode').querySelector(`input[value=${mode}]`).checked = true;
   $('fErr').hidden = true;
   $('fCat').innerHTML = '<option value="">Tanpa kategori</option>';
   for (const c of CATS[curType] || []) $('fCat').add(new Option(c));
@@ -449,34 +496,46 @@ document.querySelectorAll('.actions button').forEach(b => b.onclick = () => {
   $('fDate').value = today().startsWith(ym) ? today() : ym + '-01';
   $('dlg').showModal();
   $('fAmt').focus();
-});
+}
+document.querySelectorAll('.actions button').forEach(b => b.onclick = () => openForm(b.dataset.t, b.textContent.trim()));
+document.querySelectorAll('.em-act button').forEach(b => b.onclick = () => openForm('em', EM_CAT, b.dataset.m));
 $('fCancel').onclick = () => $('dlg').close();
 $('form').onsubmit = e => {
   const amount = parseAmt($('fAmt').value);
   if (!amount || !$('fDate').value) { e.preventDefault(); $('fAmt').focus(); return; }
-  const date = $('fDate').value, wd = curType === 'sav' && $('smOut').checked;
+  const em = curType === 'em', date = $('fDate').value, wd = (curType === 'sav' || em) && $('smOut').checked;
   if (wd) {
-    const bal = savBal(live(data), date);
+    const bal = savBal(live(data), date, em);
     if (amount > bal) {
       e.preventDefault();
-      $('fErr').textContent = 'Tabungan tidak cukup. Saldo sampai tanggal itu ' + money(Math.max(0, bal)) + '.';
+      $('fErr').textContent = (em ? 'Uang darurat' : 'Tabungan') + ' tidak cukup. Saldo sampai tanggal itu ' + money(Math.max(0, bal)) + '.';
       $('fErr').hidden = false;
       return;
     }
   }
-  const t = {id: newId(), kind: 'tx', type: curType, amount: wd ? -amount : amount, date, deleted: false};
-  if (CATS[curType] && $('fCat').value) t.cat = $('fCat').value;
+  const t = {id: newId(), kind: 'tx', type: em ? 'sav' : curType, amount: wd ? -amount : amount, date, deleted: false};
+  if (em) t.cat = EM_CAT;
+  else if (CATS[curType] && $('fCat').value) t.cat = $('fCat').value;
   ym = t.date.slice(0,7);
   rkYear = +ym.slice(0,4);
   act({op: 'add', tx: t});
 };
 
-$('tgtBtn').onclick = () => { $('tAmt').value = tgt(data).value.toLocaleString('id-ID'); $('tgtDlg').showModal(); };
+let curTgt;
+function openTarget(id, title) {
+  curTgt = id;
+  $('tgtTitle').textContent = title;
+  $('tAmt').value = tgt(data, id).value.toLocaleString('id-ID');
+  $('tgtDlg').showModal();
+}
+$('tgtBtn').onclick = () => openTarget(TARGET_ID, 'Target tabungan per bulan');
+$('emTgtBtn').onclick = () => openTarget(EM_TARGET_ID, 'Target uang darurat');
 $('tCancel').onclick = () => $('tgtDlg').close();
 $('tgtForm').onsubmit = e => {
   const n = parseAmt($('tAmt').value);
   if (!n) { e.preventDefault(); return; }
-  if (n !== tgt(data).value) act({op: 'target', from: tgt(data).value, to: n});
+  const from = tgt(data, curTgt).value;
+  if (n !== from) act({op: 'target', id: curTgt, from, to: n});
 };
 
 $('undo').onclick = () => {
@@ -492,7 +551,7 @@ $('reset').onclick = () => {
   $('rstDlg').showModal();
 };
 $('rstDlg').onclose = () => {
-  if ($('rstDlg').returnValue === 'ok') act({op: 'reset', txs: live(data), target: tgt(data).value});
+  if ($('rstDlg').returnValue === 'ok') act({op: 'reset', txs: live(data), target: tgt(data).value, emTarget: tgt(data, EM_TARGET_ID).value});
 };
 
 $('rkTog').onclick = () => { localStorage.setItem(REKAP_KEY, localStorage.getItem(REKAP_KEY) === '1' ? '0' : '1'); renderRekap(); };
