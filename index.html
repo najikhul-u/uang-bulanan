@@ -53,7 +53,12 @@ button{font:inherit;cursor:pointer;touch-action:manipulation}
 .bar div{height:100%;background:#1d4ed8;width:0;transition:width .3s}
 .actions{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
 .actions button{min-height:56px;border:0;border-radius:14px;color:#fff;font-weight:700;font-size:17px}
-.b-in{background:#15803d}.b-out{background:#b91c1c}.b-sav{background:#1d4ed8}
+.b-in{background:#15803d}.b-out{background:#b91c1c}.b-sav{background:#1d4ed8}.b-em{background:#b45309}
+.stack{display:grid;gap:8px}
+.stack button{min-height:52px;border:0;border-radius:12px;font-weight:700;color:#fff;padding:6px 12px}
+.stack button.cancel{color:#1f2937}
+.stack small{display:block;font-weight:400;font-size:13px}
+.stack button:disabled{opacity:.45;cursor:default}
 ul{list-style:none;margin:0;padding:0}
 li{display:flex;gap:10px;align-items:center;padding:12px 4px;border-bottom:1px solid #eef0f2;cursor:pointer}
 li:last-child{border:0}
@@ -156,6 +161,17 @@ input,select{display:block;width:100%;margin-top:4px;font:inherit;font-size:16px
   </form>
 </dialog>
 
+<dialog id="shortDlg" aria-labelledby="shortH">
+  <h2 id="shortH">Uang kurang</h2>
+  <p id="shortTxt"></p>
+  <div class="stack">
+    <button type="button" class="b-sav" id="shSav">Ambil dari tabungan<small></small></button>
+    <button type="button" class="b-em" id="shEm">Ambil dari uang darurat<small></small></button>
+    <button type="button" class="cancel" id="shAnyway">Tetap keluar</button>
+    <button type="button" class="cancel" id="shCancel">Batal</button>
+  </div>
+</dialog>
+
 <dialog id="rstDlg">
   <form method="dialog">
     <h2>Reset</h2>
@@ -227,6 +243,8 @@ const norm = s => String(s || '').trim().toLowerCase();
 const total = txs => txs.reduce((a, t) => a + (t.type === 'in' ? t.amount : t.type === 'out' ? -t.amount : 0), 0);
 // total dikurangi saldo tabungan dan uang darurat (keduanya record sav; ambil = amount negatif)
 const free = txs => txs.reduce((a, t) => a + (t.type === 'in' ? t.amount : -t.amount), 0);
+// kekurangan saat Keluar melebihi Bisa dipakai; Bisa dipakai minus dianggap 0
+const shortfall = (amount, fr) => amount - Math.max(0, fr);
 // sisa bulan dikurangi kekurangan target tabungan bulan itu, minimal 0
 const safe = (s, target) => Math.max(0, s.left - Math.max(0, target - s.sav));
 function summarize(txs, target) {
@@ -269,6 +287,7 @@ function put(d, r) {
 // Operasi per transaksi (pakai id), bukan snapshot, agar bisa dibalik satu per satu. Undo juga menulis versi baru.
 function doOp(d, op) {
   if (op.op === 'add') put(d, op.tx);
+  else if (op.op === 'adds') for (const t of op.txs) put(d, t);
   else if (op.op === 'del') put(d, {...op.tx, deleted: true});
   else if (op.op === 'target') put(d, {...tgt(d, op.id), value: op.to});
   else if (op.op === 'reset') {
@@ -279,6 +298,7 @@ function doOp(d, op) {
 }
 function undoOp(d, op) {
   if (op.op === 'add') put(d, {...op.tx, deleted: true});
+  else if (op.op === 'adds') for (const t of op.txs) put(d, {...t, deleted: true});
   else if (op.op === 'del') put(d, {...op.tx, deleted: false});
   else if (op.op === 'target') put(d, {...tgt(d, op.id), value: op.from});
   else if (op.op === 'reset') {
@@ -299,6 +319,7 @@ function merge(local, server) {
 }
 function describe(op) {
   if (op.op === 'add') return 'tambah ' + label(op.tx) + ' ' + money(op.tx.amount);
+  if (op.op === 'adds') return 'tambah ' + op.txs.map(t => label(t) + ' ' + money(t.amount)).join(' + ');
   if (op.op === 'del') return 'hapus ' + label(op.tx) + ' ' + money(op.tx.amount);
   if (op.op === 'target') return 'ubah target ' + (op.id === EM_TARGET_ID ? 'darurat ' : '') + money(op.to);
   return 'reset semua catatan';
@@ -334,6 +355,7 @@ console.assert((s => s.left === 3500000 && s.pct === 50)(summarize([{type:'in',a
   console.assert(free(all) === total(all) - savBal(all) - savBal(all, undefined, true) && free(all) === 5000000 &&
     free([{type:'in',amount:4500000},{type:'sav',amount:1600000},{type:'sav',amount:-100000},{type:'sav',cat:EM_CAT,amount:100000}]) === 2900000 &&
     free([{type:'in',amount:100},{type:'sav',amount:300}]) === -200, 'bisa dipakai gagal');
+  console.assert(shortfall(2500000, 100000) === 2400000 && shortfall(50000, 0) === 50000 && shortfall(50000, -30000) === 50000, 'kekurangan gagal');
   // kartu darurat: saldo sampai akhir bulan yang dilihat (ym + '-31')
   console.assert(savBal(all, '2026-10-31', true) === 0 && savBal(all, '2026-11-31', true) === 300000 && savBal(all, '2026-12-31', true) === 200000 &&
     savBal(all, '2027-01-31', true) === 200000, 'saldo darurat per bulan gagal');
@@ -547,10 +569,34 @@ $('form').onsubmit = e => {
     const note = $('fNote').value.trim();
     if (note) t.note = note;
   }
-  ym = t.date.slice(0,7);
-  rkYear = +ym.slice(0,4);
-  act({op: 'add', tx: t});
+  if (t.type === 'out' && amount > free(live(data))) { e.preventDefault(); return askShort(t); }
+  addTxs([t]);
 };
+function addTxs(txs) {
+  ym = txs[0].date.slice(0,7);
+  rkYear = +ym.slice(0,4);
+  act(txs.length > 1 ? {op: 'adds', txs} : {op: 'add', tx: txs[0]});
+}
+
+// Keluar melebihi Bisa dipakai: tawarkan ambil kekurangan dari satu kantong (satu Undo untuk keduanya)
+function askShort(t) {
+  const fr = free(live(data)), need = shortfall(t.amount, fr);
+  $('shortTxt').textContent = 'Uang kurang ' + money(need) + '. Bisa dipakai ' + money(fr) + '.';
+  for (const [id, em] of [['shSav', false], ['shEm', true]]) {
+    const bal = savBal(live(data), t.date, em);
+    $(id).disabled = bal < need;
+    $(id).querySelector('small').textContent = 'Saldo ' + money(bal);
+    $(id).onclick = () => {
+      const w = {id: newId(), kind: 'tx', type: 'sav', amount: -need, date: t.date, note: 'Untuk: ' + (t.cat || t.note || 'Pengeluaran'), deleted: false};
+      if (em) w.cat = EM_CAT;
+      done([t, w]);
+    };
+  }
+  $('shAnyway').onclick = () => done([t]);
+  $('shortDlg').showModal();
+}
+function done(txs) { $('shortDlg').close(); $('dlg').close(); addTxs(txs); }
+$('shCancel').onclick = () => $('shortDlg').close();
 
 let curTgt;
 function openTarget(id, title) {
